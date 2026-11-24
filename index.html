@@ -599,7 +599,7 @@
     <button class="login-btn" onclick="emailSignIn()">Sign in</button>
     <button class="login-btn login-secondary" onclick="emailSignUp()">Create account</button>
     <div id="login-status" class="login-status"></div>
-    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 53</div>
+    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 54</div>
   </div>
 </div>
 
@@ -741,6 +741,18 @@
       <button class="filter-btn" onclick="filterRoster('Europe', this)">Europe</button>
       <button class="filter-btn" onclick="filterRoster('MENA', this)">MENA</button>
     </div>
+    <div class="filter-row" id="roster-decision-filters" style="display:none;">
+      <span style="font-size:11px;font-weight:700;color:var(--text-muted);align-self:center;margin-right:4px;" title="Working decision from the 2027 Event longlist in the master sheet">2027 DECISION</span>
+      <button class="filter-btn active" onclick="filterDecision('any', this)">Any</button>
+      <button class="filter-btn" onclick="filterDecision('MUST', this)">MUST</button>
+      <button class="filter-btn" onclick="filterDecision('NEAR_MUST', this)">NEAR MUST</button>
+      <button class="filter-btn" onclick="filterDecision('STRETCH', this)">STRETCH</button>
+      <button class="filter-btn" onclick="filterDecision('MONITOR', this)">MONITOR</button>
+      <button class="filter-btn" onclick="filterDecision('WATCH', this)">WATCH</button>
+      <button class="filter-btn" onclick="filterDecision('DROP', this)">DROP</button>
+      <button class="filter-btn" onclick="filterDecision('ICP', this)" title="2027 ICP-Specific Conferences tab: affiliate, ad-tech, ecommerce, travel, iGaming">ICP track</button>
+      <button class="filter-btn" onclick="filterDecision('none', this)" title="2027 events in the dashboard that aren't on the master sheet's longlist">Not on longlist</button>
+    </div>
 
     <details style="margin-bottom:14px;">
       <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--indigo);padding:4px 0;">▸ Prioritisation framework — Tier · Impact · Investment</summary>
@@ -787,8 +799,8 @@
               <th>Date</th>
               <th>Priority</th>
               <th>Status</th>
-              <th>Investment</th>
-              <th>Budget</th>
+              <th id="roster-th-invest">Investment</th>
+              <th id="roster-th-budget">Budget</th>
               <th style="text-align:right;" title="Top-of-funnel target: registrations, badge scans, sign-ups">Target Contacts</th>
               <th style="text-align:right;" title="Target (sales-qualified) leads">Target Leads</th>
               <th style="text-align:right;" title="Budget ÷ target leads">Est. $/Lead</th>
@@ -1405,8 +1417,8 @@ function events2026() { return EVENTS.filter(e => editionOf(e) === '2026'); }
 
 // One roster: committed events + sales-led watchlist, always together.
 function eventUniverse() {
-  return EVENTS.map(e => ({ ...e, committed: true }))
-    .concat(LATAM_CALENDAR.map(m => ({ ...m, committed: false })));
+  return EVENTS.filter(e => !e.mergedInto).map(e => ({ ...e, committed: true }))
+    .concat(LATAM_CALENDAR.filter(m => !m.mergedInto).map(m => ({ ...m, committed: false })));
 }
 
 // Bucket an event into a status filter. Watchlist / status-less events → consideration.
@@ -1504,9 +1516,35 @@ function openEventDrawer(i) {
   const prev = is2027 ? otherEdition(e) : null;
   const next = !is2027 ? otherEdition(e) : null;
   const srcLink = e.sourceUrl ? `<a href="${e.sourceUrl}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">Event site ↗</a>` : null;
-  const longlist = is2027 ? drawerSection('2027 longlist',
-      drawerRow('Approach', e.longlistApproach) + drawerRow('Format', e.formatTier) +
-      drawerRow('Reap priority', e.reapPriority) + drawerRow('Source', srcLink)) : '';
+  const muted = t => `<span style="color:var(--text-muted);font-size:11.5px;">${t}</span>`;
+  const longlist = !is2027 ? '' : (e.longlistId ? drawerSection(`2027 plan · master sheet <span style="font-weight:500;color:var(--text-muted);">${e.longlistId}</span>`,
+      drawerRow('Working decision', decisionPill(e.decision)) +
+      drawerRow('Reap priority', e.reapPriority) +
+      (e.bPlan ? drawerRow('Priority B plan', `${pill(e.bPlan, '#fff7ed', '#9a3412')} ${e.bPlanLow != null || e.bPlanHigh != null ? rangeK(e.bPlanLow, e.bPlanHigh) : ''}${e.bPlanWhy ? `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${e.bPlanWhy}</div>` : ''}`) : '') +
+      drawerRow('Partner synergy', e.partnerSynergy && e.partnerSynergy !== 'TBD' ? synergyPill(e.partnerSynergy) + (e.likelyJoint ? ' ' + pill('Likely joint', '#e0e7ff', '#3730a3') + muted(' PWS calendar 18 Nov, not confirmed') : '') : (e.partnerSynergy || null)) +
+      drawerRow('Date confidence', e.dateConfidence) +
+      drawerRow('Approach', e.longlistApproach) +
+      drawerRow('Topics', e.topics) + drawerRow('Product fit', e.productFit) + drawerRow('Format', e.formatTier) +
+      drawerRow('Source', srcLink)) +
+    ((e.costSponsorLow != null || e.costTicketLow != null) ? drawerSection('2027 cost estimate · not approved',
+      drawerRow('Sponsor / branded presence', e.costSponsorLow != null ? rangeK(e.costSponsorLow, e.costSponsorHigh) + muted(' gross organiser fee, excl. travel & production') : null) +
+      drawerRow('Delegate ticket', e.costTicketLow != null ? rangeK(e.costTicketLow, e.costTicketHigh) + muted(' per person, alternative to sponsoring') : null) +
+      drawerRow('VIK-able? · MC?', [e.costVik, e.costMc].some(Boolean) ? `${e.costVik || '—'} · ${e.costMc || '—'}` : null) +
+      drawerRow('Price status', e.costPriceStatus) +
+      drawerRow('Basis', e.costBasis ? e.costBasis + (e.costConfidence ? muted(` · ${e.costConfidence} confidence`) : '') : null)) : '')
+    : (!e.icpId ? drawerSection('2027 plan', drawerRow('Master sheet', muted('Not on the 2027 Event longlist'))) : ''));
+  const icpBlock = (is2027 && e.icpId) ? drawerSection(`ICP-specific conference · master sheet <span style="font-weight:500;color:var(--text-muted);">${e.icpId}</span>`,
+      drawerRow('Segment', e.icpSegment) +
+      drawerRow('Recommendation', e.icpRecommendation) +
+      drawerRow('Your selection', e.icpSelection ? e.icpSelection + (e.icpSelectedAmount != null ? ` · <b>${fmtK(e.icpSelectedAmount)}</b>` : '') : null) +
+      drawerRow('Buyer roles to target', e.icpBuyerRoles) +
+      drawerRow('Reap use case', e.icpUseCase) +
+      drawerRow('Why / gate', e.icpWhy) +
+      drawerRow('Compliance', e.icpCompliance) +
+      drawerRow('Sponsor price ref.', e.icpSponsorLow != null ? rangeK(e.icpSponsorLow, e.icpSponsorHigh) : null) +
+      drawerRow('Ticket', e.icpTicketLow != null ? rangeK(e.icpTicketLow, e.icpTicketHigh) + muted(' per person') : null) +
+      drawerRow('Timing', e.icpTiming) +
+      drawerRow('Event site', e.icpUrl ? `<a href="${e.icpUrl}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">Open ↗</a>` : null)) : '';
   const prevBlock = prev ? (() => {
     const pv = (prev.budget_actual || prev.budget_proposed);
     const retro = retroLinkFor(prev.name);
@@ -1531,7 +1569,7 @@ function openEventDrawer(i) {
       drawerRow('Business line', e.businessLine) +
       (next ? drawerRow('2027 edition', `${eventDate(next)} · ${statusBadge(statusForYear(next))}`) : '') +
       drawerRow('Added by', addedBy)) +
-    longlist +
+    longlist + icpBlock +
     drawerSection('Economics',
       drawerRow('Budget total (USD)', budgetV) +
       drawerRow('Target contacts', tgt) +
@@ -1619,6 +1657,8 @@ function openEventEditor(i) {
       ${sel('Type', 'source', e.source || 'reap', SOURCE_OPTS, 'Reap event = we may attend/commit (counts in budget & KPIs). Sales-led = monitoring only; shows under Consideration with a SALES-LED tag.')}
       ${sel('Status', 'status', e.status || 'consideration', STATUS_OPTS, 'Pipeline stage. New events default to Consideration.')}
       ${sel('Priority', 'priorityTier', e.priorityTier || 'Tier 2', TIER_OPTS, 'Tier 1 Flagship · Tier 2 Strategic · Tier 3 Monitor.')}
+      ${(isNew ? rosterYear : editionOf(e)) === '2027' ? sel('Working decision (2027)', 'decision', e.decision || '', [['', '—'], 'MUST', 'NEAR_MUST', 'STRETCH', 'MONITOR', 'WATCH', 'DROP'], 'From the master sheet’s 2027 longlist. MUST → Confirmed, DROP → Closed, others → Consideration. A re-sync from the sheet overwrites this.')
+        + sel('Priority B plan', 'bPlan', e.bPlan || '', [['', '—'], 'Sponsor', 'Attend-only', 'Skip'], 'From the master sheet’s Priority B Plan tab (B-priority events only).') : ''}
       ${fld('Business line', 'businessLine', e.businessLine, 'text', 'Which Reap product this serves — e.g. Cards API, Business Account.', true)}
       <div class="ef-section">Economics</div>
       ${fld('Budget total (USD)', 'budget_proposed', e.budget_proposed, 'number', 'Estimated total cost, numbers only.')}
@@ -1700,6 +1740,7 @@ async function saveEvent(i) {
     if (document.getElementById('ef-' + k)) obj[k] = num(k);
   });
   if (document.getElementById('ef-nurture')) obj.nurtureEmails = readNurtureRows(base.nurtureEmails || []);
+  if (document.getElementById('ef-decision')) { obj.decision = g('decision') || null; obj.bPlan = g('bPlan') || null; }
   // keep the row's edition; a new event belongs to the year being viewed unless its date says otherwise
   obj.edition = isNew ? (/20\d{2}/.test(obj.date || '') ? editionOf({ date: obj.date }) : rosterYear) : editionOf(base);
   if (isNew) {
@@ -2010,6 +2051,79 @@ function openDrawerByName(name) {
   if (idx >= 0) openEventDrawer(idx);
 }
 
+// ── 2027 planning fields synced from the master sheet ("Master Yearly Global Events ROI") ──
+// decision = longlist "Working decision"; bPlan = Priority B Plan call; cost* = 2027 Cost Estimates
+// (gross sponsor / ticket ballparks, NOT approved budget); icp* = 2027 ICP-Specific Conferences tab.
+let rosterDecision = 'any';
+const DECISION_STYLE = {
+  MUST: ['#dcfce7', '#166534'], NEAR_MUST: ['#ccfbf1', '#0f766e'], STRETCH: ['#fef3c7', '#92400e'],
+  MONITOR: ['#f1f5f9', '#475569'], WATCH: ['#f8fafc', '#64748b'], DROP: ['#fee2e2', '#991b1b'],
+};
+function pill(text, bg, fg, title) {
+  return `<span${title ? ` title="${String(title).replace(/"/g, '&quot;')}"` : ''} style="background:${bg};color:${fg};padding:1px 7px;border-radius:999px;font-weight:700;font-size:10px;white-space:nowrap;display:inline-block;margin:1px 2px 1px 0;">${text}</span>`;
+}
+function decisionPill(d) {
+  if (!d) return '';
+  const [bg, fg] = DECISION_STYLE[d] || ['#f1f5f9', '#475569'];
+  return pill(d.replace('_', ' '), bg, fg, 'Working decision (master sheet)');
+}
+function synergyPill(s) {
+  if (!s || s === 'TBD') return '';
+  if (/both/i.test(s)) return pill('PWS + xStocks', '#e0e7ff', '#1e3a8a', 'Partner synergy');
+  if (/xstocks/i.test(s)) return pill('xStocks', '#dcfce7', '#166534', 'Partner synergy');
+  if (/payward|pws/i.test(s)) return pill('PWS', '#e5e7eb', '#1f2937', 'Partner synergy: Payward Services');
+  return pill(s, '#f1f5f9', '#475569', 'Partner synergy');
+}
+function decisionOf(e) {
+  if (e.decision) return e.decision;
+  if (e.icpId) return 'ICP';
+  return 'none';
+}
+function fmtK(n) {
+  if (n == null) return '';
+  return n >= 1000 ? '$' + (Math.round(n / 100) / 10).toString().replace(/\.0$/, '') + 'K' : '$' + n.toLocaleString();
+}
+function rangeK(lo, hi) {
+  if (lo == null && hi == null) return '';
+  if (lo == null || hi == null || lo === hi) return fmtK(lo != null ? lo : hi);
+  return fmtK(lo) + '–' + fmtK(hi).replace('$', '');
+}
+// What the roster shows in the Budget column for a 2027 row without an approved budget
+function estCostHtml(e) {
+  const muted = t => `<span style="color:var(--text-muted);font-size:11.5px;" title="Estimate from the master sheet — not approved budget">${t}</span>`;
+  if (e.bPlan === 'Skip') return muted('Skip (B plan)');
+  if (e.bPlan && (e.bPlanLow != null || e.bPlanHigh != null)) return muted(`est. ${rangeK(e.bPlanLow, e.bPlanHigh)}`);
+  if (e.icpSelectedAmount != null) return muted(`est. ${fmtK(e.icpSelectedAmount)}`);
+  if (e.costSponsorLow != null || e.costSponsorHigh != null) return muted(`est. ${rangeK(e.costSponsorLow, e.costSponsorHigh)}`);
+  if (e.icpSponsorLow != null || e.icpSponsorHigh != null) return muted(`est. ${rangeK(e.icpSponsorLow, e.icpSponsorHigh)}`);
+  if (e.icpTicketLow != null || e.icpTicketHigh != null) return muted(`ticket ${rangeK(e.icpTicketLow, e.icpTicketHigh)}`);
+  return '<span style="color:var(--text-muted);">—</span>';
+}
+function planCellHtml(e) {
+  const bits = [];
+  const d = decisionOf(e);
+  if (d === 'ICP') bits.push(pill('ICP track', '#ede9fe', '#5b21b6', e.icpSegment || 'ICP-specific conference'));
+  else if (d === 'none') bits.push(`<span style="color:var(--text-muted);font-size:11px;" title="Not on the 2027 Event longlist in the master sheet">Not on longlist</span>`);
+  else bits.push(decisionPill(d));
+  if (e.bPlan) bits.push(pill('B: ' + e.bPlan, e.bPlan === 'Skip' ? '#f8fafc' : '#fff7ed', e.bPlan === 'Skip' ? '#94a3b8' : '#9a3412', e.bPlanWhy || 'Priority B Plan'));
+  if (e.icpSelection && /USER SELECTED/i.test(e.icpSelection)) bits.push(pill(/SPONSOR/i.test(e.icpSelection) ? 'Selected: sponsor' : 'Selected: attend', '#ede9fe', '#5b21b6', e.icpSelection));
+  bits.push(synergyPill(e.partnerSynergy));
+  if (e.likelyJoint) bits.push(pill('Likely joint', '#e0e7ff', '#3730a3', 'Likely joint attendance — PWS partner calendar 18 Nov 2026 (not confirmed)'));
+  const inv = e.investment ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${e.investment}</div>` : '';
+  return bits.join('') + inv;
+}
+function filterDecision(d, btn) {
+  rosterDecision = d;
+  document.querySelectorAll('#roster-decision-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // a decision view shows every status (DROP rows are Closed, which the status filters hide)
+  if (d !== 'any' && rosterFilter !== 'all') {
+    document.querySelectorAll('#roster-filters .filter-btn').forEach(b => b.classList.toggle('active', /filterRoster\('all'/.test(b.getAttribute('onclick') || '')));
+    rosterFilter = 'all';
+  }
+  buildRosterTable(rosterFilter);
+}
+
 function buildRosterTable(filter = rosterFilter) {
   rosterFilter = filter;
   const yr = rosterYear;
@@ -2019,6 +2133,10 @@ function buildRosterTable(filter = rosterFilter) {
   else if (ROSTER_REGIONS.includes(filter)) rows = rows.filter(e => e.region === filter && rosterBucket(e) !== 'closed');
   // 'all' → everything, including closed (didn't-attend) events
   rows = rows.filter(e => editionOf(e) === yr);   // each year shows its own edition rows
+  if (yr === '2027' && rosterDecision !== 'any') rows = rows.filter(e => decisionOf(e) === rosterDecision);
+  const thI = document.getElementById('roster-th-invest'), thB = document.getElementById('roster-th-budget');
+  if (thI) thI.textContent = yr === '2027' ? 'Decision · plan' : 'Investment';
+  if (thB) thB.textContent = yr === '2027' ? 'Budget / est.' : 'Budget';
   const dateOf = e => eventDate(e);
   const sortKeyOf = e => { const d = dateOf(e) || ''; return dateSortKey(!/20\d{2}/.test(d) && quarterOf(d) ? d + ' ' + yr : d); };
   rows = rows.slice().sort((a, b) => sortKeyOf(a) - sortKeyOf(b) || a.name.localeCompare(b.name));
@@ -2036,13 +2154,14 @@ function buildRosterTable(filter = rosterFilter) {
     const salesTag = !e.committed ? ' <span title="Sales-led watchlist event" style="background:#f1f5f9;color:#475569;font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;vertical-align:middle;white-space:nowrap;">SALES-LED</span>' : '';
     const evalTag = e.needsEval ? ' <span title="New — awaiting evaluation" style="background:#fef3c7;color:#b45309;font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;vertical-align:middle;white-space:nowrap;">🆕 EVAL</span>' : '';
     const sub = e.city ? `<div style="font-size:11px;color:var(--text-muted);">${e.city}${e.category ? ' · ' + e.category : ''}</div>` : '';
-    const budget = e.committed && (e.budget_actual || e.budget_proposed) ? fmt(e.budget_actual || e.budget_proposed) : '<span style="color:var(--text-muted);">—</span>';
+    const budget = e.committed && (e.budget_actual || e.budget_proposed) ? fmt(e.budget_actual || e.budget_proposed)
+      : (yr === '2027' ? estCostHtml(e) : '<span style="color:var(--text-muted);">—</span>');
     const primaryDate = eventDate(e);
     const otherLabel = yr === '2027' ? '2026' : '2027';
     const oth = otherEdition(e);
     const otherVal = oth ? eventDate(oth) : (yr === '2026' ? e.date2027 : null);
     const otherHtml = (otherVal && !/^TBA$/i.test(otherVal) && otherVal !== '—') ? `<div style="font-size:11px;color:var(--text-muted);">${otherLabel}: ${otherVal}</div>` : '';
-    const invest = e.investment || '—';
+    const invest = yr === '2027' ? planCellHtml(e) : (e.investment || '—');
     // Target contacts / target leads + est. cost-per-lead (projected economics)
     const dash = '<span style="color:var(--text-muted);">—</span>';
     const numCell = v => (v != null && v !== '') ? Number(v).toLocaleString() : dash;
@@ -2057,7 +2176,7 @@ function buildRosterTable(filter = rosterFilter) {
       <td style="font-size:12px;min-width:105px;max-width:150px;"><span style="white-space:nowrap;">${primaryDate}</span>${otherHtml}</td>
       <td>${tierPill(e.priorityTier)}</td>
       <td>${statusCell}</td>
-      <td style="font-size:12px;">${invest}</td>
+      <td style="font-size:12px;${yr === '2027' ? 'min-width:150px;' : ''}">${invest}</td>
       <td style="white-space:nowrap;">${budget}</td>
       <td style="text-align:right;font-size:12px;">${numCell(tgtContacts)}</td>
       <td style="text-align:right;font-size:12px;">${numCell(tgtLeads)}</td>
@@ -2068,6 +2187,8 @@ function buildRosterTable(filter = rosterFilter) {
 
 function setRosterYear(y, btn) {
   rosterYear = y;
+  const dr = document.getElementById('roster-decision-filters');
+  if (dr) dr.style.display = y === '2027' ? '' : 'none';
   btn.parentNode.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   buildRosterFilterCounts();
@@ -2117,6 +2238,12 @@ function buildRosterFilterCounts() {
     if (!m) return;
     const label = b.textContent.replace(/\s*\(\d+\)\s*$/, '').trim();
     b.textContent = `${label} (${countFor(m[1])})`;
+  });
+  document.querySelectorAll('#roster-decision-filters .filter-btn').forEach(b => {
+    const m = (b.getAttribute('onclick') || '').match(/filterDecision\('([^']+)'/);
+    if (!m || m[1] === 'any') return;
+    const label = b.textContent.replace(/\s*\(\d+\)\s*$/, '').trim();
+    b.textContent = `${label} (${u.filter(e => decisionOf(e) === m[1]).length})`;
   });
 }
 
@@ -2692,7 +2819,7 @@ function buildMortemCards() {
 
 function buildForecastTable() {
   const body = document.getElementById('forecast-body');
-  const rows = EVENTS.filter(e => e.budget_proposed || e.pipeline_target);
+  const rows = events2026().filter(e => e.budget_proposed || e.pipeline_target);
   body.innerHTML = rows.map(e => {
     const cost = e.budget_actual || e.budget_proposed;
     const pipeTarget = e.pipeline_target || (cost ? cost * 5 : null);
@@ -2802,7 +2929,7 @@ const CHART_DEFAULTS = {
 
 function buildChartPriorityTier() {
   const order = ['Tier 1', 'Tier 2', 'Tier 3'];
-  const counts = order.map(t => EVENTS.filter(e => e.priorityTier === t).length);
+  const counts = order.map(t => events2026().filter(e => e.priorityTier === t).length);
   mkChart('chartPriorityTier', {
     type: 'doughnut',
     data: {
@@ -2819,7 +2946,7 @@ function buildChartPriorityTier() {
 
 function buildChartMarketImpact() {
   const order = ['High', 'Medium', 'Low'];
-  const counts = order.map(t => EVENTS.filter(e => e.marketImpact === t).length);
+  const counts = order.map(t => events2026().filter(e => e.marketImpact === t).length);
   mkChart('chartMarketImpact', {
     type: 'doughnut',
     data: {
