@@ -221,7 +221,7 @@
     }
     #drawer-backdrop.open { opacity: 1; visibility: visible; }
     #event-drawer {
-      position: fixed; top: 0; right: 0; height: 100vh; width: 480px; max-width: 92vw;
+      position: fixed; top: 0; right: 0; height: 100vh; width: 560px; max-width: 94vw;
       background: var(--surface, #fff); box-shadow: -12px 0 40px rgba(15,23,42,.18);
       transform: translateX(100%); transition: transform .24s cubic-bezier(.4,0,.2,1);
       z-index: 901; display: flex; flex-direction: column; overflow: hidden;
@@ -311,17 +311,27 @@
     .hs-tag { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .03em; color: #c2410c; background: #fff1e8; border: 1px solid #fed7aa; border-radius: 6px; padding: 0 5px; vertical-align: middle; }
     @media (max-width: 560px) { .calc-grid { grid-template-columns: 1fr; } }
     /* Vendelux audience (2027) */
-    .vdx-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 4px; }
-    .vdx-stat { border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; background: var(--surface); }
-    .vdx-stat-k { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; line-height: 1.3; }
-    .vdx-stat-v { font-size: 19px; font-weight: 800; color: var(--indigo-dark); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
-    .vdx-stat-s { font-size: 10.5px; color: var(--text-muted); line-height: 1.35; }
     .vdx-why { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
     .vdx-src { font-size: 11px; color: var(--text-muted); padding: 10px 0 0; line-height: 1.6; }
     .vdx-src a { color: var(--indigo); font-weight: 600; text-decoration: none; }
     .vdx-cell-n { font-weight: 700; font-variant-numeric: tabular-nums; }
     .vdx-cell-s { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
-    @media (max-width: 560px) { .vdx-stats { grid-template-columns: 1fr 1fr; } }
+    /* drawer: at-a-glance strip + tabs */
+    .dg { padding: 14px 0 2px; }
+    .dg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 12px; }
+    .dg-vdx { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 3px 0 8px; padding-left: 9px; border-left: 1px solid var(--border); }
+    .dg-nums { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+    .dg-num { padding: 10px 12px; min-width: 0; }
+    .dg-num + .dg-num { border-left: 1px solid var(--border); }
+    .dg-k { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+    .dg-v { font-size: 18px; font-weight: 800; color: var(--indigo-dark); margin: 3px 0 1px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dg-s { font-size: 10.5px; color: var(--text-muted); line-height: 1.3; }
+    .dtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: 16px 0 0; position: sticky; top: -8px; background: var(--surface); z-index: 2; overflow-x: auto; }
+    .dtab { border: none; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-muted); padding: 10px 11px 9px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+    .dtab:hover { color: var(--text); }
+    .dtab.active { color: var(--indigo-dark); border-bottom-color: var(--indigo); }
+    .dpane > .drawer-sec:first-child { margin-top: 16px; }
+    @media (max-width: 560px) { .dg-nums { grid-template-columns: 1fr 1fr; } .dg-num:nth-child(3) { border-left: none; } .dg-num:nth-child(n+3) { border-top: 1px solid var(--border); } }
     .ef input, .ef select, .ef textarea {
       width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 13px; font-family: inherit;
       border: 1px solid var(--border, #d1d5db); border-radius: 8px; outline: none; background: #fff; color: var(--text);
@@ -611,7 +621,7 @@
     <button class="login-btn" onclick="emailSignIn()">Sign in</button>
     <button class="login-btn login-secondary" onclick="emailSignUp()">Create account</button>
     <div id="login-status" class="login-status"></div>
-    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 55</div>
+    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 56</div>
   </div>
 </div>
 
@@ -1486,11 +1496,58 @@ function statusForYear(e) {
 
 // ── Event detail drawer (slide-in panel, styled after the LATAM app) ──
 function drawerRow(label, value) {
-  const v = (value === undefined || value === null || value === '') ? '<span style="color:var(--text-muted);">—</span>' : value;
+  if (value === undefined || value === null || value === '') return '';   // empty rows are hidden, not shown as "—"
+  const v = value;
   return `<div class="drawer-row"><div class="drawer-k">${label}</div><div class="drawer-v">${v}</div></div>`;
 }
 function drawerSection(title, rowsHtml) {
   return rowsHtml ? `<div class="drawer-sec">${title}</div>${rowsHtml}` : '';
+}
+// Remember the open tab, so flicking between events keeps you on (say) Audience
+let __drawerTab = 'overview';
+function drawerTab(id) {
+  __drawerTab = id;
+  document.querySelectorAll('#drawer-body .dtab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('#drawer-body .dpane').forEach(p => { p.hidden = p.dataset.pane !== id; });
+}
+// At-a-glance strip at the top of the drawer: status + plan chips, then the four numbers that matter for this edition
+function estCostOf(e) {
+  if (e.budget_actual) return [fmtK(e.budget_actual), 'spent'];
+  if (e.budget_proposed) return [fmtK(e.budget_proposed), 'budget'];
+  if (e.bPlan === 'Skip') return ['Skip', 'B plan'];
+  if (e.bPlan && (e.bPlanLow != null || e.bPlanHigh != null)) return [rangeK(e.bPlanLow, e.bPlanHigh), 'B plan estimate'];
+  if (e.icpSelectedAmount != null) return [fmtK(e.icpSelectedAmount), 'your selection'];
+  if (e.costSponsorLow != null || e.costSponsorHigh != null) return [rangeK(e.costSponsorLow, e.costSponsorHigh), 'sponsor estimate'];
+  if (e.icpSponsorLow != null || e.icpSponsorHigh != null) return [rangeK(e.icpSponsorLow, e.icpSponsorHigh), 'sponsor price ref.'];
+  if (e.icpTicketLow != null || e.icpTicketHigh != null) return [rangeK(e.icpTicketLow, e.icpTicketHigh), 'ticket only'];
+  return ['—', 'no estimate yet'];
+}
+function drawerGlance(e, is2027) {
+  const num = (k, v, sub) => `<div class="dg-num"><div class="dg-k">${k}</div><div class="dg-v">${v}</div><div class="dg-s">${sub || '&nbsp;'}</div></div>`;
+  const n = v => Number(v).toLocaleString();
+  const chips = [statusBadge(statusForYear(e)), e.priorityTier ? tierPill(e.priorityTier) : ''];
+  let nums;
+  if (is2027) {
+    const d = decisionOf(e);
+    chips.push(d === 'ICP' ? pill('ICP track', '#ede9fe', '#5b21b6') : d === 'none' ? '' : decisionPill(d));
+    if (e.bPlan) chips.push(pill('B: ' + e.bPlan, e.bPlan === 'Skip' ? '#f8fafc' : '#fff7ed', e.bPlan === 'Skip' ? '#94a3b8' : '#9a3412', 'Priority B plan'));
+    chips.push(synergyPill(e.partnerSynergy));
+    if (e.vdxCall) chips.push(`<span class="dg-vdx">Vendelux</span>${vdxCallPill(e.vdxCall)}`);
+    const [cv, cs] = estCostOf(e);
+    const hasWarm = e.vdxCustomers != null || e.vdxOpenDeals != null;
+    nums = num('Est. cost', cv, cs) +
+      num('ICP in room', e.vdxIcp != null ? n(e.vdxIcp) : '—', e.vdxIcp != null ? `${Math.round(e.vdxIcpShare || 0)}% of ${fmtCount(e.vdxAttendees)}` : 'not in Vendelux') +
+      num('Warm accounts', hasWarm ? (e.vdxCustomers || 0) + (e.vdxOpenDeals || 0) : '—', hasWarm ? `${e.vdxCustomers || 0} cust. · ${e.vdxOpenDeals || 0} deals` : (e.vdxIcp != null ? 'not checked' : '')) +
+      num('Forecast leads', e.vdxLeadsMid != null ? '~' + e.vdxLeadsMid : '—', e.vdxLeadsMid != null ? (e.vdxCostPerLead != null ? `$${n(e.vdxCostPerLead)}/lead if sponsored` : 'if sponsored') : '');
+  } else {
+    const [bv, bs] = estCostOf(e);
+    const spend = e.budget_actual || e.budget_proposed;
+    const leads = e.opps_actual != null ? [n(e.opps_actual), 'post-event'] : e.opps_target != null ? [n(e.opps_target), 'target'] : ['—', ''];
+    const contacts = e.leads_actual != null ? [n(e.leads_actual), 'actual'] : e.leads_target != null ? [n(e.leads_target), 'target'] : ['—', ''];
+    const cpl = (e.budget_actual && e.opps_actual) ? [money(e.budget_actual / e.opps_actual), 'actual'] : (spend && e.opps_target) ? [money(spend / e.opps_target), 'target'] : ['—', ''];
+    nums = num(bs === 'spent' ? 'Spent' : 'Budget', bv, bs === 'spent' || bs === 'budget' ? '' : bs) + num('Contacts', ...contacts) + num('Leads', ...leads) + num('$ / lead', ...cpl);
+  }
+  return `<div class="dg"><div class="dg-chips">${chips.filter(Boolean).join('')}</div><div class="dg-nums">${nums}</div></div>`;
 }
 function openEventDrawer(i) {
   const e = (window.__rosterRows || [])[i];
@@ -1508,7 +1565,8 @@ function openEventDrawer(i) {
   const estCpl = (bnum && estQual) ? withVerdict(bnum / estQual, bm.cplList) : null;
   const estCpm = (bnum && estMtg) ? withVerdict(bnum / estMtg, bm.cpmList) : null;
   const calLink = e.eventCalendarLink ? `<a href="${e.eventCalendarLink}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">Open calendar ↗</a>` : null;
-  const badgeLink = e.badgeMakerUrl ? `<a href="${e.badgeMakerUrl}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">🪪 Open badge maker ↗</a>` : '<span style="color:var(--text-muted);font-style:italic;">Not set — add a link via Edit</span>';
+  const badgeLink = e.badgeMakerUrl ? `<a href="${e.badgeMakerUrl}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">🪪 Open badge maker ↗</a>`
+    : (['confirmed', 'planning'].includes(e.status) && editionOf(e) !== '2027' ? '<span style="color:var(--text-muted);font-style:italic;">Not set — add a link via Edit</span>' : null);
   const isDone = e.status === 'completed';
   const pend = v => v != null ? v : (isDone ? '<span style="color:var(--text-muted);">—</span>' : '<span style="color:var(--text-muted);">Pending</span>');
   const actSpend = e.budget_actual != null ? fmt(e.budget_actual) : null;
@@ -1532,22 +1590,21 @@ function openEventDrawer(i) {
   const next = !is2027 ? otherEdition(e) : null;
   const srcLink = e.sourceUrl ? `<a href="${e.sourceUrl}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">Event site ↗</a>` : null;
   const muted = t => `<span style="color:var(--text-muted);font-size:11.5px;">${t}</span>`;
-  const longlist = !is2027 ? '' : (e.longlistId ? drawerSection(`2027 plan · master sheet <span style="font-weight:500;color:var(--text-muted);">${e.longlistId}</span>`,
-      drawerRow('Working decision', decisionPill(e.decision)) +
+  const planSec = !is2027 ? '' : (e.longlistId ? drawerSection(`2027 plan · master sheet <span style="font-weight:500;color:var(--text-muted);">${e.longlistId}</span>`,
       drawerRow('Reap priority', e.reapPriority) +
       (e.bPlan ? drawerRow('Priority B plan', `${pill(e.bPlan, '#fff7ed', '#9a3412')} ${e.bPlanLow != null || e.bPlanHigh != null ? rangeK(e.bPlanLow, e.bPlanHigh) : ''}${e.bPlanWhy ? `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${e.bPlanWhy}</div>` : ''}`) : '') +
       drawerRow('Partner synergy', e.partnerSynergy && e.partnerSynergy !== 'TBD' ? synergyPill(e.partnerSynergy) + (e.likelyJoint ? ' ' + pill('Likely joint', '#e0e7ff', '#3730a3') + muted(' PWS calendar 18 Nov, not confirmed') : '') : (e.partnerSynergy || null)) +
       drawerRow('Date confidence', e.dateConfidence) +
       drawerRow('Approach', e.longlistApproach) +
       drawerRow('Topics', e.topics) + drawerRow('Product fit', e.productFit) + drawerRow('Format', e.formatTier) +
-      drawerRow('Source', srcLink)) +
-    ((e.costSponsorLow != null || e.costTicketLow != null) ? drawerSection('2027 cost estimate · not approved',
+      drawerRow('Source', srcLink))
+    : (!e.icpId ? drawerSection('2027 plan', drawerRow('Master sheet', muted('Not on the 2027 Event longlist'))) : ''));
+  const costSec = (is2027 && (e.costSponsorLow != null || e.costTicketLow != null)) ? drawerSection('2027 cost estimate · not approved',
       drawerRow('Sponsor / branded presence', e.costSponsorLow != null ? rangeK(e.costSponsorLow, e.costSponsorHigh) + muted(' gross organiser fee, excl. travel & production') : null) +
       drawerRow('Delegate ticket', e.costTicketLow != null ? rangeK(e.costTicketLow, e.costTicketHigh) + muted(' per person, alternative to sponsoring') : null) +
       drawerRow('VIK-able? · MC?', [e.costVik, e.costMc].some(Boolean) ? `${e.costVik || '—'} · ${e.costMc || '—'}` : null) +
       drawerRow('Price status', e.costPriceStatus) +
-      drawerRow('Basis', e.costBasis ? e.costBasis + (e.costConfidence ? muted(` · ${e.costConfidence} confidence`) : '') : null)) : '')
-    : (!e.icpId ? drawerSection('2027 plan', drawerRow('Master sheet', muted('Not on the 2027 Event longlist'))) : ''));
+      drawerRow('Basis', e.costBasis ? e.costBasis + (e.costConfidence ? muted(` · ${e.costConfidence} confidence`) : '') : null)) : '';
   const icpBlock = (is2027 && e.icpId) ? drawerSection(`ICP-specific conference · master sheet <span style="font-weight:500;color:var(--text-muted);">${e.icpId}</span>`,
       drawerRow('Segment', e.icpSegment) +
       drawerRow('Recommendation', e.icpRecommendation) +
@@ -1563,8 +1620,7 @@ function openEventDrawer(i) {
   const prevBlock = prev ? (() => {
     const pv = (prev.budget_actual || prev.budget_proposed);
     const retro = retroLinkFor(prev.name);
-    return `<div class="drawer-sec" style="margin-top:22px;padding-top:12px;border-top:2px solid var(--border);color:var(--text);">2026 edition · for reference</div>` +
-      drawerRow('Date', prev.date) + drawerRow('Status', prev.status ? statusBadge(prev.status) : null) +
+    return drawerSection('What happened in 2026', drawerRow('Date', prev.date) + drawerRow('Status', prev.status ? statusBadge(prev.status) : null) +
       drawerRow('What we did', prev.investment) +
       drawerRow('Spend (USD)', pv ? fmt(pv) + (prev.budget_actual ? '' : ' <span style="color:var(--text-muted);font-size:11.5px;">planned</span>') : null) +
       drawerRow('Contacts', prev.leads_actual != null ? Number(prev.leads_actual).toLocaleString() : null) +
@@ -1572,49 +1628,60 @@ function openEventDrawer(i) {
       drawerRow('$/lead', prev.budget_actual && prev.opps_actual ? money(prev.budget_actual / prev.opps_actual) : null) +
       (hsLinked(prev) && prev.hs_synced_at ? drawerRow('HubSpot now', `${Number(prev.hs_sql || 0)} SQL · <b>${Number(prev.hs_sao || 0)} SAO</b> · ${Number(prev.hs_dq || 0)} DQ`) : '') +
       (retro ? drawerRow('Post-mortem', `<a href="${retro}" target="_blank" rel="noopener" style="color:var(--indigo);font-weight:600;">📄 Retro ↗</a>`) : '') +
-      (prev.notes ? drawerRow('2026 notes', `<div class="drawer-para" style="margin:0;">${prev.notes}</div>`) : '');
+      (prev.notes ? drawerRow('2026 notes', `<div class="drawer-para" style="margin:0;">${prev.notes}</div>`) : ''));
   })() : '';
   const addedBy = e.createdBy ? (e.createdBy + (e.createdAt ? ' · ' + new Date(e.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '')) : null;
 
-  const body = pastBanner + evalBanner +
-    drawerSection('Why should we attend', e.notes ? `<div class="drawer-para">${e.notes}</div>` : '') +
-    drawerSection('Commitment',
-      drawerRow('Tier', e.priorityTier ? tierPill(e.priorityTier) : (e.tier || null)) +
-      drawerRow('Status', statusVal) +
-      drawerRow('Business line', e.businessLine) +
-      (next ? drawerRow('2027 edition', `${eventDate(next)} · ${statusBadge(statusForYear(next))}`) : '') +
-      drawerRow('Added by', addedBy)) +
-    longlist + icpBlock + (is2027 ? vdxSection(e) : '') +
-    drawerSection('Economics',
-      drawerRow('Budget total (USD)', budgetV) +
-      drawerRow('Target contacts', tgt) +
-      drawerRow('Target leads', estQual != null ? Number(estQual).toLocaleString() : null) +
-      drawerRow('Target pre-booked meetings', estMtg != null ? Number(estMtg).toLocaleString() : null) +
-      drawerRow('Est. $/contact', estCpc) +
-      drawerRow('Est. $/lead', estCpl) +
-      drawerRow('Est. $/meeting', estCpm)) +
-    drawerSection('Who is in the room',
-      drawerRow('Industries', e.industries) +
-      drawerRow('Audience / ICP', e.icp) +
-      drawerRow('Staffing', e.staffing || e.presence)) +
-    drawerSection('Execution',
-      drawerRow('What we do', e.investment) +
-      drawerRow('Lead capture', e.leadCapture) +
-      drawerRow('KPI goal', e.kpiGoal || '<span style="color:var(--text-muted);font-style:italic;">e.g. 140 leads→drip; 20 mtgs; secure speaker slot</span>') +
-      drawerRow('Event calendar', calLink) +
-      drawerRow('Badge maker', badgeLink)) +
-    drawerSection('Results · after the event',
-      drawerRow('Actual spend (USD)', pend(actSpend)) +
-      drawerRow('Contacts', pend(actContacts)) +
-      drawerRow('Leads (post-event)', pend(actLeads)) +
-      drawerRow('Pre-booked meetings', pend(actMtg)) +
-      drawerRow('Actual $/contact', pend(actCpc)) +
-      drawerRow('Actual $/lead', pend(actCpl)) +
-      drawerRow('Actual $/meeting', pend(actCpm)) +
-      drawerRow('Pipeline (USD)', pend(pipe))) +
-    (hsLinked(e) ? drawerSection('Lead movement since the event · HubSpot', hsMovementRows(e)) : '') +
-    ((e.nurtureEmails || []).length ? drawerSection('Post-event nurture emails', nurtureDrawerHtml(e)) : '') +
-    prevBlock;
+  const hasResults = isDone || isPastEvent(e) || [e.budget_actual, e.leads_actual, e.opps_actual, e.meetings_actual, e.pipeline_actual].some(v => v != null);
+  const panes = [
+    ['overview', 'Overview',
+      drawerSection('Why should we attend', e.notes ? `<div class="drawer-para">${e.notes}</div>` : '') +
+      drawerSection('Commitment',
+        drawerRow('Business line', e.businessLine) +
+        (next ? drawerRow('2027 edition', `${eventDate(next)} · ${statusBadge(statusForYear(next))}`) : '') +
+        drawerRow('Added by', addedBy)) +
+      planSec + icpBlock +
+      drawerSection('Who is in the room',
+        drawerRow('Industries', e.industries) +
+        drawerRow('Audience / ICP', e.icp) +
+        drawerRow('Staffing', e.staffing || e.presence))],
+    ['audience', 'Audience', is2027 ? vdxSection(e) : ''],
+    ['money', is2027 ? 'Cost' : 'Budget & results',
+      costSec +
+      drawerSection('Economics',
+        drawerRow('Budget total (USD)', budgetV) +
+        drawerRow('Target contacts', tgt) +
+        drawerRow('Target leads', estQual != null ? Number(estQual).toLocaleString() : null) +
+        drawerRow('Target pre-booked meetings', estMtg != null ? Number(estMtg).toLocaleString() : null) +
+        drawerRow('Est. $/contact', estCpc) +
+        drawerRow('Est. $/lead', estCpl) +
+        drawerRow('Est. $/meeting', estCpm)) +
+      (hasResults ? drawerSection('Results · after the event',
+        drawerRow('Actual spend (USD)', pend(actSpend)) +
+        drawerRow('Contacts', pend(actContacts)) +
+        drawerRow('Leads (post-event)', pend(actLeads)) +
+        drawerRow('Pre-booked meetings', pend(actMtg)) +
+        drawerRow('Actual $/contact', pend(actCpc)) +
+        drawerRow('Actual $/lead', pend(actCpl)) +
+        drawerRow('Actual $/meeting', pend(actCpm)) +
+        drawerRow('Pipeline (USD)', pend(pipe))) : '') +
+      (hsLinked(e) ? drawerSection('Lead movement since the event · HubSpot', hsMovementRows(e)) : '') +
+      ((e.nurtureEmails || []).length ? drawerSection('Post-event nurture emails', nurtureDrawerHtml(e)) : '')],
+    ['execution', 'Execution',
+      drawerSection('Execution',
+        drawerRow('What we do', e.investment) +
+        drawerRow('Lead capture', e.leadCapture) +
+        drawerRow('KPI goal', e.kpiGoal) +
+        drawerRow('Event calendar', calLink) +
+        drawerRow('Badge maker', badgeLink))],
+    ['lastyear', '2026 edition', prevBlock],
+  ].filter(p => p[2]);
+  if (!panes.length) panes.push(['overview', 'Overview', `<div class="drawer-para" style="color:var(--text-muted);">Nothing filled in yet. Use Edit to add details.</div>`]);
+  const curTab = panes.some(p => p[0] === __drawerTab) ? __drawerTab : panes[0][0];
+  const tabs = panes.length > 1 ? `<div class="dtabs" role="tablist">${panes.map(([id, label]) =>
+    `<button class="dtab${id === curTab ? ' active' : ''}" role="tab" data-tab="${id}" onclick="drawerTab('${id}')">${label}</button>`).join('')}</div>` : '';
+  const body = drawerGlance(e, is2027) + pastBanner + evalBanner + tabs +
+    panes.map(([id, , html]) => `<div class="dpane" data-pane="${id}"${id === curTab ? '' : ' hidden'}>${html}</div>`).join('');
 
   __drawerIndex = i;
   document.getElementById('drawer-edit-btn').hidden = false;
@@ -2181,29 +2248,28 @@ function vdxSection(e) {
       drawerRow('Audience data', muted(/request/i.test(e.vdxCall || '') ? 'Not in Vendelux yet. It can be requested there.' : 'No attendee data in Vendelux.'))) + src;
   }
   const hasWarm = e.vdxCustomers != null || e.vdxOpenDeals != null;
-  const warm = (e.vdxCustomers || 0) + (e.vdxOpenDeals || 0);
   const cpl = e.vdxCostPerLead;
-  const tile = (k, v, s) => `<div class="vdx-stat"><div class="vdx-stat-k">${k}</div><div class="vdx-stat-v">${v}</div><div class="vdx-stat-s">${s}</div></div>`;
-  const stats = `<div class="vdx-stats">` +
-    tile('ICP attendees', n(e.vdxIcp), e.vdxIcpShare != null ? `${Math.round(e.vdxIcpShare)}% of ${n(e.vdxAttendees)}` : '') +
-    tile('Warm accounts', hasWarm ? warm : '—', hasWarm ? `${e.vdxCustomers || 0} customer${e.vdxCustomers === 1 ? '' : 's'} · ${e.vdxOpenDeals || 0} open deal${e.vdxOpenDeals === 1 ? '' : 's'}` : 'not checked in HubSpot') +
-    tile('Forecast leads', e.vdxLeadsMid != null ? '~' + e.vdxLeadsMid : '—', e.vdxLeadsLow != null ? `if sponsored · range ${e.vdxLeadsLow}–${e.vdxLeadsHigh}` : 'if sponsored') +
-    tile('Est. $ / lead', cpl != null ? '$' + n(cpl) : '—', cpl != null ? (cpl <= VDX_MEDIAN_CPL ? `below the 2026 median (~$${VDX_MEDIAN_CPL})` : `above the 2026 median (~$${VDX_MEDIAN_CPL})`) : '') +
-    `</div>`;
+  const forecast = e.vdxLeadsMid != null
+    ? `<b>~${e.vdxLeadsMid}</b> leads ${muted(`range ${e.vdxLeadsLow}–${e.vdxLeadsHigh}`)}` +
+      (cpl != null ? ` · <b>$${n(cpl)}</b>/lead<span class="cv ${cpl <= VDX_MEDIAN_CPL ? 'cv-good' : 'cv-high'}">${cpl <= VDX_MEDIAN_CPL ? '✓ below' : '▲ above'} the 2026 median (~$${VDX_MEDIAN_CPL})</span>` : '') +
+      (e.vdxSponsorEst != null ? `<div class="vdx-why">Assumes a ${fmtK(e.vdxSponsorEst)} sponsorship (midpoint estimate)</div>` : '')
+    : null;
   const confirmed = e.vdx2027Listed === false ? muted('No 2027 listing in Vendelux yet')
     : e.vdx2027Icp != null ? `<b>${n(e.vdx2027Icp)}</b> ICP attendees` + (e.vdx2027Customers != null ? ` · ${e.vdx2027Customers} customers · ${e.vdx2027OpenDeals} open deals` : '') + (e.vdx2027AsOf ? muted(' · as of ' + e.vdx2027AsOf) : '')
     : null;
   const clients = e.vdxClients != null
     ? `<b>${e.vdxClients}</b> attended in 2025 or 2026` + (e.vdxClients2027 ? ` · <b>${e.vdxClients2027}</b> confirmed for 2027` : muted(' · none confirmed for 2027 yet'))
     : null;
-  return drawerSection('Audience · Vendelux', stats +
+  return drawerSection('Audience · Vendelux',
     drawerRow('Vendelux suggests', vdxCallPill(e.vdxCall) + (e.vdxWhy ? `<div class="vdx-why">${e.vdxWhy}</div>` : '')) +
-    drawerRow('ICP split', `Core (fintech, crypto, payments) <b>${n(e.vdxCore || 0)}</b> · Verticals <b>${n(e.vdxVert || 0)}</b>`) +
+    drawerRow('ICP attendees', `<b>${n(e.vdxIcp)}</b> of ${n(e.vdxAttendees)} attendees` + (e.vdxIcpShare != null ? ` (${Math.round(e.vdxIcpShare)}%)` : '') +
+      `<div class="vdx-why">Core (fintech, crypto, payments) ${n(e.vdxCore || 0)} · Verticals ${n(e.vdxVert || 0)}</div>`) +
+    drawerRow('Warm accounts', hasWarm ? `<b>${e.vdxCustomers || 0}</b> customers · <b>${e.vdxOpenDeals || 0}</b> open deals` : muted('Not checked in HubSpot (only the 33 shortlisted events were)')) +
+    drawerRow('If sponsored', forecast) +
     drawerRow('Reap clients', clients) +
     drawerRow('Confirmed for 2027', confirmed) +
     drawerRow('Top ICP companies', e.vdxTopCompanies) +
-    drawerRow('Competitors present', e.vdxCompetitors) +
-    (e.vdxSponsorEst != null ? drawerRow('Cost used', fmtK(e.vdxSponsorEst) + muted(' sponsor estimate (midpoint) behind $/lead')) : '')) + src;
+    drawerRow('Competitors present', e.vdxCompetitors)) + src;
 }
 
 function filterDecision(d, btn) {
