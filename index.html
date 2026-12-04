@@ -342,6 +342,8 @@
     @media (max-width: 560px) { .drawer-row { grid-template-columns: 120px 1fr; gap: 10px; } }
 
     /* ── Login gate ── */
+    /* View-only accounts (e.g. @kraken.com): hide every control that writes. The database enforces this too (RLS). */
+    body.read-only .edit-only { display: none !important; }
     #login-overlay {
       position: fixed; inset: 0; z-index: 1000;
       background: linear-gradient(160deg, #06231f 0%, #0b3d36 100%);
@@ -614,14 +616,13 @@
   <div class="login-card">
     <div class="login-brand"><span class="login-logo">R</span> Reap Events</div>
     <div class="login-title">Sign in to continue</div>
-    <div class="login-sub">Reap internal. Use your <strong>@reap.hk</strong> email. First time? Set a password with <em>Create account</em>.</div>
+    <div class="login-sub">Reap: sign in with your <strong>@reap.hk</strong> email. Kraken: use the shared view-only login you were given. No account yet? Ask the dashboard owner to add you.</div>
     <input id="login-email" type="email" placeholder="you@reap.hk" autocomplete="email" />
     <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password"
            onkeydown="if(event.key==='Enter')emailSignIn()" />
     <button class="login-btn" onclick="emailSignIn()">Sign in</button>
-    <button class="login-btn login-secondary" onclick="emailSignUp()">Create account</button>
     <div id="login-status" class="login-status"></div>
-    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 56</div>
+    <div style="font-size:10px;color:#9ca3af;margin-top:16px;">build 57</div>
   </div>
 </div>
 
@@ -734,7 +735,7 @@
   <div id="tab-roster" class="section">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
       <div class="section-title" style="margin:0;">Events — Roster & Regional Calendar</div>
-      <button class="drawer-edit" style="padding:8px 16px;font-size:13px;" onclick="openEventEditor(null)">＋ Add event</button>
+      <button class="drawer-edit edit-only" style="padding:8px 16px;font-size:13px;" onclick="openEventEditor(null)">＋ Add event</button>
     </div>
 
     <!-- Up next: next 3 confirmed events -->
@@ -956,7 +957,7 @@
         <div class="card-title" style="margin:0;">All Completed Events — Close-Out Status</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <span id="hs-sync-status" style="font-size:11.5px;color:var(--text-muted);"></span>
-          <button id="hs-sync-btn" class="drawer-edit" style="padding:7px 14px;font-size:12.5px;" onclick="refreshHubspotLeads()">↻ Refresh HubSpot leads</button>
+          <button id="hs-sync-btn" class="drawer-edit edit-only" style="padding:7px 14px;font-size:12.5px;" onclick="refreshHubspotLeads()">↻ Refresh HubSpot leads</button>
         </div>
       </div>
       <div id="hs-sync-result" style="font-size:12px;margin:8px 0 2px;"></div>
@@ -1156,7 +1157,7 @@
       <div id="drawer-sub" class="drawer-subtitle"></div>
     </div>
     <div style="display:flex;gap:6px;align-items:center;">
-      <button id="drawer-edit-btn" class="drawer-edit" onclick="openEventEditor(__drawerIndex)">✎ Edit</button>
+      <button id="drawer-edit-btn" class="drawer-edit edit-only" onclick="openEventEditor(__drawerIndex)">✎ Edit</button>
       <button class="drawer-close" onclick="closeEventDrawer()" aria-label="Close">✕</button>
     </div>
   </div>
@@ -1579,10 +1580,10 @@ function openEventDrawer(i) {
   const pipe = e.pipeline_actual != null ? fmt(e.pipeline_actual) : null;
   const statusVal = e.status ? statusBadge(e.status) : (e.calStatus || null);
   const evalBanner = e.needsEval
-    ? `<div class="eval-banner">🆕 New — awaiting evaluation${e.createdBy ? ' · added by ' + e.createdBy : ''}<button onclick="markReviewed('${e._id}')">Mark reviewed</button></div>`
+    ? `<div class="eval-banner">🆕 New — awaiting evaluation${e.createdBy ? ' · added by ' + e.createdBy : ''}<button class="edit-only" onclick="markReviewed('${e._id}')">Mark reviewed</button></div>`
     : '';
   const pastBanner = (e.committed && ['confirmed', 'planning'].includes(e.status) && isPastEvent(e))
-    ? `<div class="past-banner">🗓 This event's date has passed — mark it completed?<button onclick="markCompleted('${e._id}')">Mark completed</button></div>`
+    ? `<div class="past-banner">🗓 This event's date has passed — mark it completed?<button class="edit-only" onclick="markCompleted('${e._id}')">Mark completed</button></div>`
     : '';
   // Editions: a 2027 row shows its own plan, plus a short reference block from the linked 2026 row.
   const is2027 = editionOf(e) === '2027';
@@ -3401,7 +3402,16 @@ function hideLogin() {
   if (st) st.textContent = '';
 }
 
-const ALLOWED_DOMAIN = 'reap.hk';
+// Who can sign in, and who can edit. This is the UI side only: the database's RLS policies
+// (supabase/policies/2026-12-04-domain-access.sql) enforce the same rules, so keep both in step.
+// Public sign-up is OFF in Supabase: accounts are created by the dashboard owner.
+const ALLOWED_DOMAINS = ['reap.hk'];                 // read + edit
+const VIEWER_EMAILS = ['kraken@viewer.reap.hk'];     // shared view-only login for Kraken
+const EDIT_DOMAINS = ['reap.hk'];
+const domainOf = email => (email.split('@')[1] || '').toLowerCase();
+const allowedEmail = email => ALLOWED_DOMAINS.includes(domainOf(email)) || VIEWER_EMAILS.includes(email.toLowerCase());
+const ALLOWED_LABEL = 'Reap (@reap.hk) or the Kraken viewer';
+let CAN_EDIT = false;
 function loginCreds() {
   return {
     email: (document.getElementById('login-email').value || '').trim().toLowerCase(),
@@ -3414,18 +3424,18 @@ async function emailSignIn() {
   if (!email || !pass) { status.textContent = 'Enter your email and password.'; return; }
   status.textContent = 'Signing in…';
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-  if (error) { status.textContent = error.message + ' — new here? tap “Create account”.'; return; }
+  if (error) { status.textContent = error.message + '. No account yet? Ask the dashboard owner to add you.'; return; }
   if (data && data.session) enterApp(data.session);
 }
 async function emailSignUp() {
   const { email, pass, status } = loginCreds();
-  if (!email.endsWith('@' + ALLOWED_DOMAIN)) { status.textContent = 'Use your @' + ALLOWED_DOMAIN + ' email address.'; return; }
+  if (!allowedEmail(email)) { status.textContent = 'Use a ' + ALLOWED_LABEL + ' login.'; return; }
   if (pass.length < 8) { status.textContent = 'Pick a password of at least 8 characters.'; return; }
   status.textContent = 'Creating account…';
-  const { data, error } = await sb.auth.signUp({ email, password: pass });
-  if (error) { status.textContent = 'Error: ' + error.message; return; }
+  const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) { status.textContent = /not allowed|disabled/i.test(error.message) ? 'New accounts are added by the dashboard owner. Ask them to set you up.' : 'Error: ' + error.message; return; }
   if (data.session) { enterApp(data.session); return; }
-  status.textContent = 'Account created. Now tap “Sign in”.';
+  status.textContent = 'Almost there: open the confirmation email sent to ' + email + ', click the link, then sign in here.';
 }
 async function signOut() { await sb.auth.signOut(); location.reload(); }
 
@@ -3449,12 +3459,14 @@ async function enterApp(session) {
     return;
   }
   const email = (session.user.email || '').toLowerCase();
-  if (!email.endsWith('@' + ALLOWED_DOMAIN)) {
+  if (!allowedEmail(email)) {
     await sb.auth.signOut();
-    showLogin('That account (' + email + ') is not a @' + ALLOWED_DOMAIN + ' address.');
+    showLogin('That account (' + email + ') is not a ' + ALLOWED_LABEL + ' login.');
     return;
   }
   CURRENT_USER = session.user;
+  CAN_EDIT = EDIT_DOMAINS.includes(domainOf(email));
+  document.body.classList.toggle('read-only', !CAN_EDIT);
   if (status) status.textContent = 'Loading events…';
   if (__loadingP) { await __loadingP; return; }   // a load is already running
   __loadingP = (async () => {
@@ -3463,7 +3475,7 @@ async function enterApp(session) {
     if (__ready) { buildRegionCards(); buildRosterFilterCounts(); buildRosterTable(); buildUpNext(); }
     else { __ready = true; init(); }
     const who = document.getElementById('whoami');
-    if (who) who.textContent = email;
+    if (who) who.textContent = email + (CAN_EDIT ? '' : ' · view only');
   })();
   try { await __loadingP; }
   catch (e) { console.error('[dashboard] load failed:', e); showLogin('Signed in as ' + email + ', but loading events failed: ' + (e.message || e)); }
